@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>R2025 CGPA calculator</title>
+<meta name="claude:search" content="A GPA and CGPA calculator using the Anna University R2025 grade points. Add semesters and courses, pick credits and grades, and see each semester GPA, the overall CGPA and the percentage.">
+<style>
+:root{--bg:#f1f3fa;--card:#fff;--ink:#1b2147;--accent:#3343b5;--line:#cdd2ea;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11142a;--card:#1c2040;--ink:#e8eaff;--accent:#9daaff;--line:#383e6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11142a;--card:#1c2040;--ink:#e8eaff;--accent:#9daaff;--line:#383e6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+.total,section{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem;margin-bottom:1rem}
+.total{border-top:5px solid var(--accent)}
+.total b{display:block;font-size:3rem;color:var(--accent)}
+h2{display:flex;justify-content:space-between;font-size:1.05rem;margin:0 0 .5rem}
+.row{display:grid;grid-template-columns:1fr 4.5rem 5rem 2.5rem;gap:.4rem;margin-bottom:.4rem}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.4rem;padding:.5rem;min-width:0}
+button{cursor:pointer}
+small{display:block;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>R2025 CGPA calculator</h1>
+<div class="total">CGPA <b id="cgpa">–</b><span id="info">Choose a grade to begin.</span></div>
+<div id="list"></div>
+<button id="addSem">Add semester</button>
+<button id="reset">Clear all</button>
+<p><small>S 10, A+ 9, A 8, B+ 7, B 6.5, C+ 6, C 5. U (arrear) courses are left out until you pass them. Leave out value-added courses. Check official results on your grade sheet.</small></p>
+</main>
+<script>
+const points={S:10,'A+':9,A:8,'B+':7,B:6.5,'C+':6,C:5,U:0};
+const course=()=>({name:'',credits:3,grade:''});
+const fresh=()=>[[course(),course(),course(),course(),course()]];
+let data=fresh();
+try{const s=JSON.parse(localStorage.getItem('cgpa'));if(Array.isArray(s)&&s.length)data=s}catch(e){}
+const list=document.getElementById('list');
+
+function el(tag,props,parent){const n=Object.assign(document.createElement(tag),props);parent.appendChild(n);return n}
+function stats(courses){
+  let cr=0,pt=0;
+  for(const c of courses){const k=Number(c.credits);if(c.grade&&c.grade!=='U'&&k>0){cr+=k;pt+=k*points[c.grade]}}
+  return{cr,pt}
+}
+function update(){
+  let cr=0,pt=0;
+  data.forEach((sem,i)=>{const s=stats(sem);cr+=s.cr;pt+=s.pt;
+    document.getElementById('gpa'+i).textContent='GPA '+(s.cr?(s.pt/s.cr).toFixed(2):'–')});
+  document.getElementById('cgpa').textContent=cr?(pt/cr).toFixed(2):'–';
+  document.getElementById('info').textContent=cr?(pt/cr*10).toFixed(1)+'% from '+cr+' credits':'Choose a grade to begin.';
+  try{localStorage.setItem('cgpa',JSON.stringify(data))}catch(e){}
+}
+function render(){
+  list.textContent='';
+  data.forEach((sem,i)=>{
+    const box=el('section',{},list),h=el('h2',{},box);
+    el('span',{textContent:'Semester '+(i+1)},h);el('span',{id:'gpa'+i},h);
+    sem.forEach((c,j)=>{
+      const row=el('div',{className:'row'},box);
+      const name=el('input',{value:c.name,placeholder:'Subject '+(j+1),ariaLabel:'Subject name'},row);
+      const cr=el('input',{type:'number',min:0,step:'0.5',value:c.credits,ariaLabel:'Credits'},row);
+      const gr=el('select',{ariaLabel:'Grade'},row);
+      el('option',{value:'',textContent:'Grade'},gr);
+      for(const g in points)el('option',{value:g,textContent:g},gr);
+      gr.value=c.grade;
+      name.oninput=()=>{c.name=name.value;update()};
+      cr.oninput=()=>{c.credits=cr.value;update()};
+      gr.onchange=()=>{c.grade=gr.value;update()};
+      el('button',{textContent:'✕',ariaLabel:'Remove course',onclick:()=>{sem.splice(j,1);render()}},row);
+    });
+    el('button',{textContent:'Add course',onclick:()=>{sem.push(course());render()}},box);
+  });
+  update();
+}
+document.getElementById('addSem').onclick=()=>{data.push([course()]);render()};
+let armed=false;
+const reset=document.getElementById('reset');
+reset.onclick=()=>{
+  if(!armed){armed=true;reset.textContent='Tap again to clear';setTimeout(()=>{armed=false;reset.textContent='Clear all'},3000);return}
+  armed=false;reset.textContent='Clear all';data=fresh();render();
+};
+render();
+</script>
+</body>
+</html>
